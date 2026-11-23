@@ -45,10 +45,14 @@ El servidor queda disponible en `http://localhost:8080`.
 src/
   config/env.config.js                        # carga y valida las variables de entorno
   managers/ServiceManager.js                  # lógica de gestión de servicios
-  middlewares/validateService.middleware.js   # valida campos obligatorios en el POST
+  managers/BookingManager.js                  # lógica de gestión de reservas
+  middlewares/validateService.middleware.js   # valida campos y tipos en el POST de servicios
+  middlewares/validateBooking.js              # valida campos y tipos en el POST de reservas
   middlewares/routingDetector.middleware.js   # loguea método y URL de cada request
   routes/services.router.js                   # rutas /api/services (express.Router)
-  data/services.json                          # "base de datos" en archivo JSON
+  routes/bookings.router.js                   # rutas /api/bookings (express.Router)
+  data/services.json                          # "base de datos" de servicios en JSON
+  data/bookings.json                          # "base de datos" de reservas en JSON
   app.js                                      # configura Express y monta las rutas
   server.js                                   # levanta el servidor en el puerto del .env
 package.json
@@ -180,4 +184,70 @@ El `id` no se envía en el body: lo genera el servidor.
 curl -X POST http://localhost:8080/api/services \
   -H "Content-Type: application/json" \
   -d '{"name":"Limpieza facial","description":"Limpieza profunda","duration":60,"price":30000,"category":"estetica","available":true}'
+```
+
+## Recurso `bookings`
+
+Cada reserva tiene esta forma:
+
+| Campo         | Tipo   | Descripción                                                     |
+|---------------|--------|-----------------------------------------------------------------|
+| `id`          | number | Identificador único, se genera automáticamente                  |
+| `clientName`  | string | Nombre del cliente                                              |
+| `clientEmail` | string | Correo del cliente                                              |
+| `date`        | string | Fecha de la reserva                                             |
+| `time`        | string | Hora de la reserva                                              |
+| `status`      | string | Estado de la reserva, se crea como `pending`                    |
+| `services`    | array  | Servicios agregados, con la forma `{ service: id, quantity: n }` |
+
+```json
+{
+  "id": 1,
+  "clientName": "Dayana Quintero",
+  "clientEmail": "dayanaqh@pruebas.com",
+  "date": "23-11-2026",
+  "time": "10:00 AM",
+  "status": "pending",
+  "services": [
+    { "service": 1, "quantity": 2 }
+  ]
+}
+```
+
+## Uso de `BookingManager`
+
+El constructor recibe la ruta de `bookings.json` y la de `services.json` (para validar que el servicio exista).
+
+```js
+import BookingManager from './managers/BookingManager.js';
+
+const manager = new BookingManager('./src/data/bookings.json', './src/data/services.json');
+```
+
+- `getAllBookings()`: devuelve todas las reservas.
+- `createBooking(bookingData)`: crea una reserva con `status: "pending"` y `services` vacío. El `id` se genera automáticamente.
+- `getBookingById(id)`: devuelve la reserva o `undefined` si no existe.
+- `addServiceToBooking(bookingId, serviceId)`: agrega un servicio a la reserva. Si ya estaba, incrementa su `quantity`. Si la reserva o el servicio no existen, devuelve `{ status: "error", message }`.
+
+## Endpoints de bookings
+
+| Método | Ruta                                | Descripción                                         | Respuestas         |
+|--------|-------------------------------------|-----------------------------------------------------|--------------------|
+| GET    | `/api/bookings`                     | Lista todas las reservas                            | 200                |
+| GET    | `/api/bookings/:bid`                | Obtiene una reserva por id                          | 200, 404           |
+| POST   | `/api/bookings`                     | Crea una reserva (`services` inicia vacío)          | 201, 400           |
+| POST   | `/api/bookings/:bid/services/:sid`  | Agrega un servicio a la reserva (suma `quantity`)   | 200, 404           |
+
+`clientName`, `clientEmail`, `date` y `time` son obligatorios y deben ser texto no vacío. El `id`, el `status` y `services` los define el servidor.
+
+### Ejemplos
+
+```bash
+# Crear una reserva
+curl -X POST http://localhost:8080/api/bookings \
+  -H "Content-Type: application/json" \
+  -d '{"clientName":"Dayana Quintero","clientEmail":"dayanaqh@pruebas.com","date":"23-11-2026","time":"10:00 AM"}'
+
+# Agregar el servicio 1 a la reserva 1
+curl -X POST http://localhost:8080/api/bookings/1/services/1
 ```

@@ -52,5 +52,14 @@
     "price": 25000,
     "category": "Peluqueria",
     "available": true
+  },
+  {
+    "id": 7,
+    "name": "Lavado Cabello",
+    "description": "pelo 2",
+    "duration": 60,
+    "price": 30000,
+    "category": "Peluqueria",
+    "available": true
   }
 ]
