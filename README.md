@@ -47,7 +47,7 @@ src/
   managers/ServiceManager.js                  # lógica de gestión de servicios
   managers/BookingManager.js                  # lógica de gestión de reservas
   middlewares/validateService.middleware.js   # valida campos y tipos en el POST de servicios
-  middlewares/validateBooking.js              # valida campos y tipos en el POST de reservas
+  middlewares/validateBooking.middleware.js   # valida campos y tipos en el POST de reservas
   middlewares/routingDetector.middleware.js   # loguea método y URL de cada request
   routes/services.router.js                   # rutas /api/services (express.Router)
   routes/bookings.router.js                   # rutas /api/bookings (express.Router)
