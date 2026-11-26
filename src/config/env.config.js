@@ -11,7 +11,7 @@ const missingVariables = REQUIRED_VARIABLES.filter(
 if (missingVariables.length > 0) {
     console.error(
         `Error de configuración: faltan las variables de entorno ${missingVariables.join(', ')}. ` +
-        'Revisa tu archivo .env (puedes copiar .env.example como base).',
+            'Revisa tu archivo .env (puedes copiar .env.example como base).',
     );
     process.exit(1);
 }

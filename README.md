@@ -1,6 +1,6 @@
 # backend1-turnos-reservas
 
-Proyecto backend en Node.js (ESM) para un sistema de turnos y reservas. Incluye la clase `ServiceManager`, que gestiona los servicios disponibles (crear, listar, buscar, actualizar y eliminar) y los guarda en un archivo JSON. También expone esas operaciones a través de una API REST con Express.
+Proyecto backend en Node.js (ESM) para un sistema de turnos y reservas. Expone una API REST con Express para gestionar dos recursos, servicios (`services`) y reservas (`bookings`), con persistencia en archivos JSON. El código está separado en tres capas: las rutas definen los endpoints, los controllers manejan la request y la response, y los managers (`ServiceManager` y `BookingManager`) manejan los datos.
 
 ## Requisitos
 
@@ -44,6 +44,8 @@ El servidor queda disponible en `http://localhost:8080`.
 ```
 src/
   config/env.config.js                        # carga y valida las variables de entorno
+  controllers/services.controller.js          # request y response de /api/services
+  controllers/bookings.controller.js          # request y response de /api/bookings
   managers/ServiceManager.js                  # lógica de gestión de servicios
   managers/BookingManager.js                  # lógica de gestión de reservas
   middlewares/validateService.middleware.js   # valida campos y tipos en el POST de servicios
@@ -121,7 +123,7 @@ await manager.getServiceById(999); // null
 
 ### `addService(serviceData)`
 
-Agrega un servicio. El `id` se genera automáticamente; si se envía uno, se reemplaza por el generado. La validación de los campos obligatorios (`name`, `description`, `duration`, `price`, `category`, `available`) la hace el middleware `validateService` antes de llegar al método, en la ruta `POST /api/services`.
+Agrega un servicio. El `id` se genera automáticamente; si se envía uno, se reemplaza por el generado. La validación de los campos obligatorios (`name`, `description`, `duration`, `price`, `category`, `available`) y de sus tipos la hace el middleware `validateService` antes de llegar al método, en la ruta `POST /api/services`: `name`, `description` y `category` deben ser texto no vacío, `duration` y `price` números mayores que 0, y `available` booleano.
 
 ```js
 await manager.addService({

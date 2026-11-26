@@ -61,5 +61,14 @@
     "price": 30000,
     "category": "Peluqueria",
     "available": true
+  },
+  {
+    "id": 8,
+    "name": "Maquillaje",
+    "description": "Maquillaje",
+    "duration": 240,
+    "price": 12000,
+    "category": "Belleza",
+    "available": true
   }
 ]

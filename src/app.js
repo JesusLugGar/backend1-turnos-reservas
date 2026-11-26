@@ -9,7 +9,7 @@ const app = express();
 app.use(express.json());
 app.use(RoutingDetector);
 
-//Router 
+//Router
 app.use('/api/services', servicesRouter);
 app.use('/api/bookings', bookingsRouter);
 
