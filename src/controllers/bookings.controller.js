@@ -1,8 +1,11 @@
 import path from 'path';
 import BookingManager from '../managers/BookingManager.js';
+import ServiceManager from '../managers/ServiceManager.js';
 
 const bookingManager = new BookingManager(
     path.join(import.meta.dirname, '..', 'data', 'bookings.json'),
+);
+const serviceManager = new ServiceManager(
     path.join(import.meta.dirname, '..', 'data', 'services.json'),
 );
 
@@ -55,6 +58,24 @@ export const addServiceToBooking = async (req, res) => {
     const { bid, sid } = req.params;
 
     try {
+        const booking = await bookingManager.getBookingById(bid);
+        if (!booking) {
+            return res.status(404).json({
+                payload: null,
+                status: 'error',
+                message: 'Booking not found',
+            });
+        }
+
+        const service = await serviceManager.getServiceById(sid);
+        if (!service) {
+            return res.status(404).json({
+                payload: null,
+                status: 'error',
+                message: 'Service not found',
+            });
+        }
+
         const result = await bookingManager.addServiceToBooking(bid, sid);
         if (result.status === 'error') {
             return res.status(404).json(result);

@@ -1,10 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import ServiceManager from './ServiceManager.js';
 
 export default class BookingManager {
-    constructor(databasePath, serviceDatabasePath) {
+    constructor(databasePath) {
         this.databasePath = databasePath;
-        this.serviceManager = new ServiceManager(serviceDatabasePath);
     }
 
     async #save(bookingData) {
@@ -64,15 +62,6 @@ export default class BookingManager {
                 payload: null,
                 status: 'error',
                 message: 'Booking not found',
-            };
-        }
-
-        const service = await this.serviceManager.getServiceById(idService);
-        if (!service) {
-            return {
-                payload: null,
-                status: 'error',
-                message: 'Service not found',
             };
         }
 

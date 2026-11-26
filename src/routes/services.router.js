@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { validateService } from '../middlewares/validateService.middleware.js';
+import {
+    validateService,
+    validateServiceUpdate,
+} from '../middlewares/validateService.middleware.js';
 import {
     getServices,
     getServiceById,
@@ -16,7 +19,7 @@ router.get('/:sid', getServiceById);
 
 router.post('/', validateService, createService);
 
-router.put('/:sid', updateService);
+router.put('/:sid', validateServiceUpdate, updateService);
 
 router.delete('/:sid', deleteService);
 

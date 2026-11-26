@@ -39,6 +39,17 @@ npm run dev    # modo desarrollo (se reinicia al guardar cambios)
 
 El servidor queda disponible en `http://localhost:8080`.
 
+## Lint
+
+El proyecto usa ESLint 10 con Prettier integrado. La configuración está en `eslint.config.js` y requiere Node.js 20.19, 22.13 o 24 en adelante.
+
+```bash
+npm run lint       # muestra errores de código y de formato
+npm run lint:fix   # corrige automáticamente lo que se puede
+```
+
+Los problemas que `lint:fix` no puede resolver (por ejemplo, variables sin usar) se corrigen a mano.
+
 ## Estructura
 
 ```
@@ -48,7 +59,7 @@ src/
   controllers/bookings.controller.js          # request y response de /api/bookings
   managers/ServiceManager.js                  # lógica de gestión de servicios
   managers/BookingManager.js                  # lógica de gestión de reservas
-  middlewares/validateService.middleware.js   # valida campos y tipos en el POST de servicios
+  middlewares/validateService.middleware.js   # valida campos y tipos en el POST y PUT de servicios
   middlewares/validateBooking.middleware.js   # valida campos y tipos en el POST de reservas
   middlewares/routingDetector.middleware.js   # loguea método y URL de cada request
   routes/services.router.js                   # rutas /api/services (express.Router)
@@ -60,6 +71,7 @@ src/
 package.json
 .env.example
 .gitignore
+eslint.config.js
 README.md
 ```
 
@@ -139,7 +151,7 @@ await manager.addService({
 
 ### `updateService(id, updatedData)`
 
-Actualiza solo los campos enviados. El `id` no se puede modificar.
+Actualiza solo los campos enviados. El `id` no se puede modificar. En la ruta `PUT /api/services/:sid`, el middleware `validateServiceUpdate` valida antes el tipo de cada campo enviado, con las mismas reglas del POST.
 
 ```js
 await manager.updateService(1, { price: 15000, id: 99 });
@@ -165,7 +177,7 @@ await manager.deleteService(999); // null
 | GET    | `/api/services`     | Lista todos los servicios. Acepta filtros `?category=` y `?available=true\|false` | 200 |
 | GET    | `/api/services/:sid`| Obtiene un servicio por id | 200, 404      |
 | POST   | `/api/services`     | Crea un servicio           | 201, 400      |
-| PUT    | `/api/services/:sid`| Actualiza un servicio      | 200, 404      |
+| PUT    | `/api/services/:sid`| Actualiza un servicio      | 200, 400, 404 |
 | DELETE | `/api/services/:sid`| Elimina un servicio        | 200, 404      |
 
 ### Filtros (query params)
@@ -218,18 +230,18 @@ Cada reserva tiene esta forma:
 
 ## Uso de `BookingManager`
 
-El constructor recibe la ruta de `bookings.json` y la de `services.json` (para validar que el servicio exista).
+El constructor recibe la ruta de `bookings.json`.
 
 ```js
 import BookingManager from './managers/BookingManager.js';
 
-const manager = new BookingManager('./src/data/bookings.json', './src/data/services.json');
+const manager = new BookingManager('./src/data/bookings.json');
 ```
 
 - `getAllBookings()`: devuelve todas las reservas.
 - `createBooking(bookingData)`: crea una reserva con `status: "pending"` y `services` vacío. El `id` se genera automáticamente.
 - `getBookingById(id)`: devuelve la reserva o `undefined` si no existe.
-- `addServiceToBooking(bookingId, serviceId)`: agrega un servicio a la reserva. Si ya estaba, incrementa su `quantity`. Si la reserva o el servicio no existen, devuelve `{ status: "error", message }`.
+- `addServiceToBooking(bookingId, serviceId)`: agrega un servicio a la reserva. Si ya estaba, incrementa su `quantity`. Si la reserva no existe, devuelve `{ status: "error", message }`. La existencia del servicio la valida antes el controller por medio de `ServiceManager`.
 
 ## Endpoints de bookings
 
