@@ -1,14 +1,5 @@
 [
   {
-    "id": 1,
-    "name": "Corte de cabello",
-    "description": "Corte clásico o moderno con lavado incluido",
-    "duration": 30,
-    "price": 12000,
-    "category": "peluqueria",
-    "available": true
-  },
-  {
     "id": 2,
     "name": "Masaje descontracturante",
     "description": "Masaje de espalda y cuello para aliviar tensiones",
@@ -68,6 +59,24 @@
     "description": "Maquillaje",
     "duration": 240,
     "price": 12000,
+    "category": "Belleza",
+    "available": true
+  },
+  {
+    "name": "Maquillaje",
+    "description": "Maquillaje",
+    "duration": 240,
+    "price": 12000,
+    "category": "Belleza",
+    "available": true,
+    "id": 9
+  },
+  {
+    "id": 10,
+    "name": "Prueba de cabella",
+    "description": "Peluqueria",
+    "duration": 300,
+    "price": 230000,
     "category": "Belleza",
     "available": true
   }

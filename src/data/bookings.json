@@ -24,6 +24,10 @@
       {
         "service": 4,
         "quantity": 1
+      },
+      {
+        "service": 10,
+        "quantity": 1
       }
     ]
   },
@@ -42,6 +46,20 @@
       {
         "service": 7,
         "quantity": 1
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "clientName": "Prueba de Pintado de cabello",
+    "clientEmail": "otraPrueba@pruebas.com",
+    "date": "14-12-2026",
+    "time": "12:30 PM",
+    "status": "pending",
+    "services": [
+      {
+        "service": 8,
+        "quantity": 2
       }
     ]
   }

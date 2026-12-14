@@ -1,21 +1,15 @@
-import path from 'path';
-import ServiceManager from '../managers/ServiceManager.js';
+import ServicesService from '../services/services.service.js';
 
-const serviceManager = new ServiceManager(
-    path.join(import.meta.dirname, '..', 'data', 'services.json'),
-);
+const servicesService = new ServicesService();
 
 export const getServices = async (req, res) => {
     try {
         const { category, available } = req.query;
-        const services = await serviceManager.getServices({
+        const result = await servicesService.getServices({
             category,
             available,
         });
-        res.status(200).json({
-            status: 'success',
-            payload: services,
-        });
+        res.status(200).json(result);
     } catch (error) {
         console.error(error);
         res.status(500).json({
@@ -27,17 +21,11 @@ export const getServices = async (req, res) => {
 
 export const getServiceById = async (req, res) => {
     try {
-        const service = await serviceManager.getServiceById(req.params.sid);
-        if (!service) {
-            return res.status(404).json({
-                status: 'error',
-                message: 'Servicio no encontrado',
-            });
+        const result = await servicesService.getServiceById(req.params.sid);
+        if (result.status === 'error') {
+            return res.status(404).json(result);
         }
-        res.status(200).json({
-            status: 'success',
-            payload: service,
-        });
+        res.status(200).json(result);
     } catch (error) {
         console.error(error);
         res.status(500).json({
@@ -49,10 +37,7 @@ export const getServiceById = async (req, res) => {
 
 export const createService = async (req, res) => {
     try {
-        const result = await serviceManager.addService(req.body);
-        if (result.status === 'error') {
-            return res.status(400).json(result);
-        }
+        const result = await servicesService.createService(req.body);
         res.status(201).json(result);
     } catch (error) {
         console.error(error);
@@ -65,7 +50,7 @@ export const createService = async (req, res) => {
 
 export const updateService = async (req, res) => {
     try {
-        const result = await serviceManager.updateService(
+        const result = await servicesService.updateService(
             req.params.sid,
             req.body,
         );
@@ -84,19 +69,12 @@ export const updateService = async (req, res) => {
 
 export const deleteService = async (req, res) => {
     try {
-        const deletedService = await serviceManager.deleteService(
-            req.params.sid,
-        );
-        if (!deletedService) {
-            return res.status(404).json({
-                status: 'error',
-                message: 'Servicio no encontrado',
-            });
+        const result = await servicesService.deleteService(req.params.sid);
+        if (result.status === 'error') {
+            const code = result.type === 'CONFLICT' ? 409 : 404;
+            return res.status(code).json(result);
         }
-        res.status(200).json({
-            status: 'success',
-            payload: deletedService,
-        });
+        res.status(200).json(result);
     } catch (error) {
         console.error(error);
         res.status(500).json({
