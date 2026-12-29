@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 
 config();
 
-const REQUIRED_VARIABLES = ['PORT', 'NODE_ENV'];
+const REQUIRED_VARIABLES = ['PORT', 'NODE_ENV', 'MONGO_URI'];
 
 const missingVariables = REQUIRED_VARIABLES.filter(
     (variable) => !process.env[variable] || process.env[variable].trim() === '',
@@ -19,4 +19,5 @@ if (missingVariables.length > 0) {
 export const env = {
     PORT: Number(process.env.PORT),
     NODE_ENV: process.env.NODE_ENV,
+    MONGO_URI: process.env.MONGO_URI,
 };

@@ -2,6 +2,8 @@ import { Router } from 'express';
 import {
     validateService,
     validateServiceUpdate,
+    validateServiceFilters,
+    validateObjectId,
 } from '../middlewares/validateService.middleware.js';
 import {
     getServices,
@@ -13,7 +15,9 @@ import {
 
 const router = Router();
 
-router.get('/', getServices);
+router.param('sid', validateObjectId);
+
+router.get('/', validateServiceFilters, getServices);
 
 router.get('/:sid', getServiceById);
 

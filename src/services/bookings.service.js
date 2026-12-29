@@ -53,7 +53,10 @@ export default class BookingsService {
         }
 
         // Regla de negocio: si el servicio ya está en la reserva, se suma quantity
-        const services = this.#addServiceItem(booking.services, service.id);
+        const services = this.#addServiceItem(
+            booking.services ?? [],
+            service._id,
+        );
 
         const updatedBooking = await this.bookingsRepository.update(idBooking, {
             services,
@@ -63,14 +66,18 @@ export default class BookingsService {
     }
 
     #addServiceItem(services, idService) {
-        const exists = services.some((item) => item.service === idService);
+        // Los ObjectId son objetos: se comparan como texto
+        const isSameService = (item) =>
+            String(item.service) === String(idService);
+
+        const exists = services.some(isSameService);
 
         if (!exists) {
             return [...services, { service: idService, quantity: 1 }];
         }
 
         return services.map((item) =>
-            item.service === idService
+            isSameService(item)
                 ? { ...item, quantity: item.quantity + 1 }
                 : item,
         );

@@ -84,7 +84,9 @@ export default class ServicesService {
 
         const bookings = await this.bookingsRepository.getAll();
         const inUse = bookings.some((booking) =>
-            booking.services.some((item) => item.service === service.id),
+            (booking.services ?? []).some(
+                (item) => String(item.service) === String(service._id),
+            ),
         );
 
         if (inUse) {

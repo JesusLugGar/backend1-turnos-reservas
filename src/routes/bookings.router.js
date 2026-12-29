@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { validateBooking } from '../middlewares/validateBooking.middleware.js';
+import { validateObjectId } from '../middlewares/validateService.middleware.js';
 import {
     getAllBookings,
     createBooking,
@@ -8,6 +9,9 @@ import {
 } from '../controllers/bookings.controller.js';
 
 const router = Router();
+
+router.param('bid', validateObjectId);
+router.param('sid', validateObjectId);
 
 router.get('/', getAllBookings);
 

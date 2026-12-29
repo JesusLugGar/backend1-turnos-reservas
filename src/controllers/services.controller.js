@@ -40,6 +40,13 @@ export const createService = async (req, res) => {
         const result = await servicesService.createService(req.body);
         res.status(201).json(result);
     } catch (error) {
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({
+                status: 'error',
+                message: error.message,
+            });
+        }
+
         console.error(error);
         res.status(500).json({
             status: 'error',
@@ -59,6 +66,13 @@ export const updateService = async (req, res) => {
         }
         res.status(200).json(result);
     } catch (error) {
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({
+                status: 'error',
+                message: error.message,
+            });
+        }
+
         console.error(error);
         res.status(500).json({
             status: 'error',

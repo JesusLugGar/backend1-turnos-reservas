@@ -21,9 +21,7 @@ app.use((req, res) => {
     });
 });
 
-//Manejador de errores global: siempre JSON y sin stack trace
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
+app.use((err, req, res) => {
     if (err.type === 'entity.parse.failed') {
         return res.status(400).json({
             status: 'error',

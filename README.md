@@ -1,19 +1,40 @@
 # backend1-turnos-reservas
 
-Proyecto backend en Node.js (ESM) para un sistema de turnos y reservas. Expone una API REST con Express para gestionar dos recursos, servicios (`services`) y reservas (`bookings`), con persistencia en archivos JSON. El código está organizado en una arquitectura por capas (ver [Arquitectura](#arquitectura)).
+**Pre-entrega 6: migración de la persistencia a MongoDB Atlas con Mongoose.**
+
+Proyecto backend en Node.js (ESM) para un sistema de turnos y reservas. Expone una API REST con Express para gestionar dos recursos, servicios (`services`) y reservas (`bookings`), con persistencia en MongoDB Atlas mediante Mongoose. El código está organizado en una arquitectura por capas (ver [Arquitectura](#arquitectura)).
+
+## Qué cambió en esta entrega
+
+| Antes (Pre-entrega 5) | Ahora (Pre-entrega 6) |
+|---|---|
+| Datos guardados en archivos JSON | Datos guardados en MongoDB Atlas |
+| Los DAO leían y escribían archivos (FileSystem) | Los DAO usan los modelos de Mongoose |
+| `id` numérico generado por el DAO | `_id` de tipo ObjectId generado por MongoDB |
+| Sin modelos | Modelos `service.model.js` y `booking.model.js`, con validaciones y `timestamps` |
+| `date` guardada como texto | `date` guardada como fecha (`Date`) |
+| El servidor iniciaba directamente | El servidor inicia solo después de conectarse a MongoDB |
+| Un id con formato incorrecto respondía 404 | Un id con formato incorrecto responde 400 |
+
+También se agregaron validaciones de email, fecha, hora y filtros (ver [Validaciones](#validaciones)).
+
+Los archivos de `src/data/` se conservan solo como referencia: la aplicación ya no los lee ni los modifica.
 
 ## Requisitos
 
-- Node.js 20.11 o superior (se usa `import.meta.dirname`)
+- Node.js 20.19, 22.13 o 24 en adelante
 - npm
+- Una base de datos en [MongoDB Atlas](https://www.mongodb.com/atlas)
 
 ## Instalación
 
 ```bash
-git clone <url-del-repositorio>
+git clone https://github.com/JesusLugGar/backend1-turnos-reservas.git
 cd backend1-turnos-reservas
 npm install
 ```
+
+## Configuración
 
 Crea el archivo `.env` a partir del ejemplo y completa los valores:
 
@@ -21,14 +42,19 @@ Crea el archivo `.env` a partir del ejemplo y completa los valores:
 cp .env.example .env
 ```
 
-## Variables de entorno
+| Variable      | Descripción                    | Ejemplo |
+|---------------|--------------------------------|---------|
+| `PORT`        | Puerto donde escucha el server | `8080` |
+| `NODE_ENV`    | Entorno de ejecución           | `development` |
+| `MONGO_URI` | URI de conexión a MongoDB Atlas | `mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/booking_system` |
 
-| Variable   | Descripción                    | Ejemplo       |
-|------------|--------------------------------|---------------|
-| `PORT`     | Puerto donde escucha el server | `8080`        |
-| `NODE_ENV` | Entorno de ejecución           | `development` |
+Para obtener la URI en MongoDB Atlas:
 
-`src/config/env.config.js` valida que ambas variables existan al iniciar. Si falta alguna, la aplicación se detiene con un mensaje indicando cuál falta.
+1. Crea un clúster y un usuario de base de datos.
+2. En **Network Access**, permite tu dirección IP.
+3. En **Connect → Drivers**, copia la URI y reemplaza el usuario, la contraseña y el nombre de la base.
+
+`src/config/env.config.js` valida que las tres variables existan al iniciar. Si falta alguna, la aplicación se detiene con un mensaje indicando cuál falta. El archivo `.env` está en `.gitignore` y no se debe subir al repositorio.
 
 ## Cómo ejecutar
 
@@ -37,76 +63,68 @@ npm start      # modo normal
 npm run dev    # modo desarrollo (se reinicia al guardar cambios)
 ```
 
-El servidor queda disponible en `http://localhost:8080`.
+El servidor se conecta primero a MongoDB y después empieza a recibir peticiones en `http://localhost:8080`. Si la conexión falla, muestra el error en consola y se detiene.
 
 ## Lint
-
-El proyecto usa ESLint 10 con Prettier integrado. La configuración está en `eslint.config.js` y requiere Node.js 20.19, 22.13 o 24 en adelante.
 
 ```bash
 npm run lint       # muestra errores de código y de formato
 npm run lint:fix   # corrige automáticamente lo que se puede
 ```
 
-Los problemas que `lint:fix` no puede resolver (por ejemplo, variables sin usar) se corrigen a mano.
-
 ## Arquitectura
 
 Cada request recorre estas capas, y cada capa solo conoce a la siguiente:
 
 ```
-Router → Controller → Service → Repository → DAO → archivo JSON
+Router → Controller → Service → Repository → DAO → Model de Mongoose → MongoDB
 ```
 
 | Capa | Responsabilidad | Qué **no** hace |
 |------|-----------------|-----------------|
 | **Router** | Define las rutas y aplica los middlewares de validación | No tiene lógica |
 | **Controller** | Lee `req` (params, body, query), llama al Service y elige el código HTTP | No tiene reglas de negocio ni accede a datos |
-| **Service** | Aplica las reglas de negocio (filtros, estado inicial `pending`, sumar `quantity`, verificar que el servicio exista y esté disponible, no borrar servicios en uso) y arma la respuesta `{ status, payload }` o `{ status: 'error', type, message }` | No conoce HTTP ni cómo se guardan los datos |
-| **Repository** | Intermediario entre el Service y el DAO. Expone `getAll`, `getById`, `create`, `update` (y `delete` en servicios) | No tiene reglas de negocio ni sabe dónde se guardan los datos |
-| **DAO** | Es la única capa que conoce el archivo JSON (su ruta incluida): lo lee y lo escribe. Devuelve datos crudos o `null` | No toma decisiones de negocio |
+| **Service** | Aplica las reglas de negocio (filtros, estado inicial `pending`, sumar `quantity`, verificar que el servicio exista y esté disponible, no borrar servicios en uso) y arma la respuesta | No conoce HTTP ni cómo se guardan los datos |
+| **Repository** | Intermediario entre el Service y el DAO | No tiene reglas de negocio ni sabe dónde se guardan los datos |
+| **DAO** | Es la única capa que usa los modelos de Mongoose. Devuelve los datos o `null` | No toma decisiones de negocio |
+| **Model** | Define los campos, tipos y validaciones de cada documento | No conoce a las demás capas |
 
-Gracias a esta separación, cambiar la persistencia (por ejemplo, de archivos JSON a una base de datos) solo requiere un DAO nuevo, sin tocar Services ni Controllers.
+### Métodos de los DAO
 
-### Funciones de cada capa
+| Método | Mongoose | `services` | `bookings` |
+|--------|----------|:---:|:---:|
+| `getAll()` | `find()` | ✓ | ✓ |
+| `getById(id)` | `findById()` | ✓ | ✓ |
+| `create(data)` | `create()` | ✓ | ✓ |
+| `update(id, data)` | `findByIdAndUpdate()` | ✓ | ✓ |
+| `delete(id)` | `findByIdAndDelete()` | ✓ | |
 
-| Recurso | Controller y Service | Repository y DAO |
-|---------|----------------------|------------------|
-| `services` | `getServices`, `getServiceById`, `createService`, `updateService`, `deleteService` | `getAll`, `getById`, `create`, `update`, `delete` |
-| `bookings` | `createBooking`, `getBookingById`, `addServiceToBooking` (y `getAllBookings`) | `create`, `getById`, `update` (y `getAll`) |
-
-### Manejo de errores
-
-Todas las respuestas de error son JSON con la forma `{ status: 'error', message }`:
-
-- **Ruta inexistente** → `404` `{ status: 'error', message: 'Ruta no encontrada: GET /api/xyz' }`.
-- **Body con JSON mal formado** → `400` `{ status: 'error', message: 'El body no es un JSON válido' }`.
-- **Error inesperado** → `500` `{ status: 'error', message: 'Error interno del servidor' }`. El detalle se registra en consola y nunca se envía el stack trace al cliente.
-
-Ambos manejadores están definidos al final de `src/app.js`, después de los routers.
+`update` usa `runValidators: true` para aplicar las validaciones del modelo y `new: true` para devolver el documento actualizado.
 
 ## Estructura
 
 ```
 src/
   config/env.config.js                        # carga y valida las variables de entorno
-  routes/services.router.js                   # rutas /api/services (express.Router)
-  routes/bookings.router.js                   # rutas /api/bookings (express.Router)
+  config/database.config.js                   # conexión a MongoDB con Mongoose
+  routes/services.router.js                   # rutas /api/services
+  routes/bookings.router.js                   # rutas /api/bookings
   controllers/services.controller.js          # request y response de /api/services
   controllers/bookings.controller.js          # request y response de /api/bookings
-  services/services.service.js                # reglas de negocio de servicios (filtros, no borrar en uso)
-  services/bookings.service.js                # reglas de negocio de reservas (sumar quantity)
+  services/services.service.js                # reglas de negocio de servicios
+  services/bookings.service.js                # reglas de negocio de reservas
   repositories/services.repository.js         # acceso a datos de servicios
   repositories/bookings.repository.js         # acceso a datos de reservas
-  dao/services.dao.js                         # lee y escribe services.json
-  dao/bookings.dao.js                         # lee y escribe bookings.json
-  middlewares/validateService.middleware.js   # valida campos y tipos en el POST y PUT de servicios
-  middlewares/validateBooking.middleware.js   # valida campos y tipos en el POST de reservas
+  dao/models/service.model.js                 # schema y model de servicios
+  dao/models/booking.model.js                 # schema y model de reservas
+  dao/services.dao.js                         # operaciones de servicios con Mongoose
+  dao/bookings.dao.js                         # operaciones de reservas con Mongoose
+  middlewares/validateService.middleware.js   # valida servicios, filtros e ids de la URL
+  middlewares/validateBooking.middleware.js   # valida los datos de una reserva
   middlewares/routingDetector.middleware.js   # loguea método y URL de cada request
-  data/services.json                          # "base de datos" de servicios en JSON
-  data/bookings.json                          # "base de datos" de reservas en JSON
+  data/                                       # JSON antiguos, solo como referencia
   app.js                                      # configura Express y monta las rutas
-  server.js                                   # levanta el servidor en el puerto del .env
+  server.js                                   # conecta a MongoDB y levanta el servidor
 package.json
 .env.example
 .gitignore
@@ -114,204 +132,154 @@ eslint.config.js
 README.md
 ```
 
-## Recurso `services`
+## Modelos
 
-Cada servicio tiene esta forma:
+Ambos modelos usan `timestamps: true`, que agrega `createdAt` y `updatedAt`. El `_id` lo genera MongoDB.
 
-| Campo         | Tipo    | Descripción                                   |
-|---------------|---------|-----------------------------------------------|
-| `id`          | number  | Identificador único, se genera automáticamente |
-| `name`        | string  | Nombre del servicio                           |
-| `description` | string  | Descripción del servicio                      |
-| `duration`    | number  | Duración en minutos                           |
-| `price`       | number  | Precio en pesos chilenos                      |
-| `category`    | string  | Categoría (peluqueria, spa, salud, etc.)      |
-| `available`   | boolean | Si el servicio está disponible para reservar  |
+### Servicio
 
-```json
-{
-  "id": 1,
-  "name": "Corte de cabello",
-  "description": "Corte clásico o moderno con lavado incluido",
-  "duration": 30,
-  "price": 12000,
-  "category": "peluqueria",
-  "available": true
-}
-```
+| Campo         | Tipo    | Reglas |
+|---------------|---------|--------|
+| `name`        | String  | Obligatorio |
+| `description` | String  | Obligatorio |
+| `duration`    | Number  | Obligatorio, en minutos, mínimo 1 |
+| `price`       | Number  | Obligatorio, en pesos chilenos, mínimo 1 |
+| `category`    | String  | Obligatorio (peluqueria, spa, salud, etc.) |
+| `available`   | Boolean | `true` por defecto en el modelo; la API pide enviarlo al crear |
 
-## Capa de servicio: `ServicesService`
+### Reserva
 
-`src/services/services.service.js` es la que usa el controller. Todos sus métodos devuelven `{ status: 'success', payload }` o, si algo falla, `{ status: 'error', type, message }`. El `type` indica el motivo sin hablar de HTTP: `NOT_FOUND` (el controller responde 404) o `CONFLICT` (el controller responde 409).
+| Campo         | Tipo   | Reglas |
+|---------------|--------|--------|
+| `clientName`  | String | Obligatorio |
+| `clientEmail` | String | Obligatorio |
+| `date`        | Date   | Obligatorio |
+| `time`        | String | Obligatorio |
+| `status`      | String | `pending`, `confirmed` o `cancelled`. Siempre se crea como `pending` |
+| `services`    | Array  | Lista de `{ service, quantity }`. Se crea vacía |
 
-Solo se guardan los campos conocidos de un servicio (`name`, `description`, `duration`, `price`, `category`, `available`); cualquier otro campo que venga en el body se ignora.
-
-```js
-import ServicesService from './services/services.service.js';
-
-const servicesService = new ServicesService();
-```
-
-### `getServices(filters)`
-
-Devuelve todos los servicios. Opcionalmente filtra por `category` (no distingue mayúsculas) y por `available` (`"true"` o `"false"`, como llegan desde la URL). Los filtros se aplican en esta capa; el DAO solo lee el archivo.
-
-```js
-await servicesService.getServices();
-// { status: 'success', payload: [ { id: 1, name: 'Corte de cabello', ... }, ... ] }
-
-await servicesService.getServices({ category: 'salud' });
-// { status: 'success', payload: [ { id: 3, name: 'Consulta nutricional', ... } ] }
-
-await servicesService.getServices({ available: 'true' });
-// solo los servicios con available: true
-```
-
-### `getServiceById(id)`
-
-```js
-await servicesService.getServiceById(1);
-// { status: 'success', payload: { id: 1, name: 'Corte de cabello', ... } }
-
-await servicesService.getServiceById(999);
-// { status: 'error', type: 'NOT_FOUND', message: 'Servicio no encontrado' }
-```
-
-### `createService(serviceData)`
-
-Crea un servicio. El `id` lo genera el DAO; si se envía uno, se reemplaza por el generado. La validación de los campos obligatorios (`name`, `description`, `duration`, `price`, `category`, `available`) y de sus tipos la hace el middleware `validateService` en la ruta `POST /api/services`: `name`, `description` y `category` deben ser texto no vacío, `duration` y `price` números mayores que 0, y `available` booleano.
-
-```js
-await servicesService.createService({
-  name: 'Limpieza facial',
-  description: 'Limpieza profunda con extracción',
-  duration: 60,
-  price: 30000,
-  category: 'estetica',
-  available: true,
-});
-// { status: 'success', payload: { id: 9, name: 'Limpieza facial', ... } }
-```
-
-### `updateService(id, updatedData)`
-
-Actualiza solo los campos enviados. El `id` no se puede modificar. En la ruta `PUT /api/services/:sid`, el middleware `validateServiceUpdate` valida antes el tipo de cada campo enviado, con las mismas reglas del POST.
-
-```js
-await servicesService.updateService(1, { price: 15000, id: 99 });
-// { status: 'success', payload: { id: 1, name: 'Corte de cabello', price: 15000, ... } }
-
-await servicesService.updateService(999, { price: 15000 });
-// { status: 'error', type: 'NOT_FOUND', message: 'Servicio no encontrado' }
-```
-
-### `deleteService(id)`
-
-Elimina el servicio. No se puede eliminar un servicio que está incluido en alguna reserva, para no dejar reservas apuntando a un servicio inexistente.
-
-```js
-await servicesService.deleteService(5);
-// { status: 'success', payload: { id: 5, name: 'Clase de yoga personalizada', ... } }
-
-await servicesService.deleteService(7); // el servicio 7 está en una reserva
-// { status: 'error', type: 'CONFLICT', message: 'No se puede eliminar: el servicio está incluido en una o más reservas' }
-
-await servicesService.deleteService(999);
-// { status: 'error', type: 'NOT_FOUND', message: 'Servicio no encontrado' }
-```
-
-## Endpoints de la API
-
-| Método | Ruta                | Descripción                | Respuestas    |
-|--------|---------------------|----------------------------|---------------|
-| GET    | `/api/services`     | Lista todos los servicios. Acepta filtros `?category=` y `?available=true\|false` | 200 |
-| GET    | `/api/services/:sid`| Obtiene un servicio por id | 200, 404      |
-| POST   | `/api/services`     | Crea un servicio           | 201, 400      |
-| PUT    | `/api/services/:sid`| Actualiza un servicio      | 200, 400, 404 |
-| DELETE | `/api/services/:sid`| Elimina un servicio (409 si está en alguna reserva) | 200, 404, 409 |
-
-### Filtros (query params)
-
-`GET /api/services` lee los filtros desde `req.query`. Se pueden usar por separado o combinados:
-
-```
-GET /api/services?category=salud
-GET /api/services?available=true
-GET /api/services?category=spa&available=true
-```
-
-### Ejemplo de creación
-
-El `id` no se envía en el body: lo genera el servidor.
-
-```bash
-curl -X POST http://localhost:8080/api/services \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Limpieza facial","description":"Limpieza profunda","duration":60,"price":30000,"category":"estetica","available":true}'
-```
-
-## Recurso `bookings`
-
-Cada reserva tiene esta forma:
-
-| Campo         | Tipo   | Descripción                                                     |
-|---------------|--------|-----------------------------------------------------------------|
-| `id`          | number | Identificador único, se genera automáticamente                  |
-| `clientName`  | string | Nombre del cliente                                              |
-| `clientEmail` | string | Correo del cliente                                              |
-| `date`        | string | Fecha de la reserva                                             |
-| `time`        | string | Hora de la reserva                                              |
-| `status`      | string | Estado de la reserva, se crea como `pending`                    |
-| `services`    | array  | Servicios agregados, con la forma `{ service: id, quantity: n }` |
+Dentro de `services`, `service` es un ObjectId que referencia (`ref`) al modelo de servicios y `quantity` es un número con mínimo 1:
 
 ```json
 {
-  "id": 1,
+  "_id": "507f1f77bcf86cd799439012",
   "clientName": "Dayana Quintero",
   "clientEmail": "dayanaqh@pruebas.com",
-  "date": "23-11-2026",
+  "date": "2027-11-23T00:00:00.000Z",
   "time": "10:00 AM",
   "status": "pending",
   "services": [
-    { "service": 1, "quantity": 2 }
+    { "service": "507f1f77bcf86cd799439011", "quantity": 2 }
   ]
 }
 ```
 
-## Capa de servicio: `BookingsService`
+## Endpoints
 
-`src/services/bookings.service.js` concentra las reglas de negocio de las reservas. Igual que `ServicesService`, devuelve `{ status: 'success', payload }` o `{ status: 'error', type, message }`.
+### Servicios
 
-```js
-import BookingsService from './services/bookings.service.js';
+| Método | Ruta                 | Descripción | Respuestas |
+|--------|----------------------|-------------|------------|
+| GET    | `/api/services`      | Lista los servicios. Acepta los filtros `category` y `available` | 200, 400 |
+| GET    | `/api/services/:sid` | Obtiene un servicio | 200, 400, 404 |
+| POST   | `/api/services`      | Crea un servicio | 201, 400 |
+| PUT    | `/api/services/:sid` | Actualiza solo los campos enviados | 200, 400, 404 |
+| DELETE | `/api/services/:sid` | Elimina un servicio. 409 si está en alguna reserva | 200, 400, 404, 409 |
 
-const bookingsService = new BookingsService();
+Los filtros se pueden usar por separado o combinados. `category` no distingue mayúsculas:
+
+```
+GET /api/services?category=salud
+GET /api/services?category=spa&available=true
 ```
 
-- `getAllBookings()`: devuelve todas las reservas.
-- `getBookingById(id)`: devuelve la reserva, o `{ status: 'error', type: 'NOT_FOUND', message: 'Reserva no encontrada' }` si no existe.
-- `createBooking(bookingData)`: limpia los espacios de `clientName`, `clientEmail`, `date` y `time`, y crea la reserva con `status: "pending"` y `services` vacío. El `id` lo genera el DAO.
-- `addServiceToBooking(bookingId, serviceId)`: verifica que la reserva exista y que el servicio exista y esté disponible (consultando `ServicesRepository`). Si el servicio ya estaba en la reserva, incrementa su `quantity`; si no, lo agrega con `quantity: 1`. Si falta la reserva o el servicio devuelve un error `NOT_FOUND`; si el servicio tiene `available: false`, un error `CONFLICT`.
+### Reservas
 
-## Endpoints de bookings
+| Método | Ruta                               | Descripción | Respuestas |
+|--------|------------------------------------|-------------|------------|
+| GET    | `/api/bookings`                    | Lista todas las reservas | 200 |
+| GET    | `/api/bookings/:bid`               | Obtiene una reserva | 200, 400, 404 |
+| POST   | `/api/bookings`                    | Crea una reserva | 201, 400 |
+| POST   | `/api/bookings/:bid/services/:sid` | Agrega un servicio a la reserva. 409 si no está disponible | 200, 400, 404, 409 |
 
-| Método | Ruta                                | Descripción                                         | Respuestas         |
-|--------|-------------------------------------|-----------------------------------------------------|--------------------|
-| GET    | `/api/bookings`                     | Lista todas las reservas                            | 200                |
-| GET    | `/api/bookings/:bid`                | Obtiene una reserva por id                          | 200, 404           |
-| POST   | `/api/bookings`                     | Crea una reserva (`services` inicia vacío)          | 201, 400           |
-| POST   | `/api/bookings/:bid/services/:sid`  | Agrega un servicio a la reserva (suma `quantity`). 409 si el servicio no está disponible | 200, 404, 409 |
+Si el servicio ya está en la reserva, se incrementa su `quantity` sin duplicar la referencia.
 
-`clientName`, `clientEmail`, `date` y `time` son obligatorios y deben ser texto no vacío. El `id`, el `status` y `services` los define el servidor.
+## Validaciones
 
-### Ejemplos
+- **Ids de la URL:** deben ser un ObjectId válido (24 caracteres hexadecimales).
+- **`clientEmail`:** formato `nombre@correo.com`.
+- **`date`:** formato `DD-MM-YYYY`. Debe existir y no puede ser anterior a hoy.
+- **`time`:** formato de 24 horas (`16:30`) o de 12 horas (`04:30 PM`).
+- **`duration` y `price`:** números desde 1.
+- **Filtro `category`:** solo se puede enviar una vez.
+- **Filtro `available`:** solo `true` o `false`.
+- **PUT:** debe incluir al menos un campo del servicio.
+
+## Respuestas y errores
+
+Las respuestas correctas tienen la forma `{ status: 'success', payload }`. Las de error incluyen siempre `{ status: 'error', message }` y, según el caso, más detalle:
+
+```json
+{
+  "status": "error",
+  "message": "La fecha no es válida. Usa el formato DD-MM-YYYY, por ejemplo 30-12-2026",
+  "field": "date",
+  "received": "30/12/2026"
+}
+```
+
+| Código | Situación |
+|--------|-----------|
+| 200 | Operación correcta |
+| 201 | Documento creado |
+| 400 | Id inválido, datos incorrectos o JSON mal formado |
+| 404 | Documento o ruta inexistente |
+| 409 | El servicio no está disponible o está en uso en una reserva |
+| 500 | Error inesperado. El detalle se registra en consola y no se envía al cliente |
+
+## Cómo probar
+
+Con el servidor en ejecución, usa Postman o `curl`. Reemplaza `<sid>` y `<bid>` por los `_id` que devuelve la API.
 
 ```bash
-# Crear una reserva
+# 1. Crear un servicio (copia el _id de la respuesta: es <sid>)
+curl -X POST http://localhost:8080/api/services \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Limpieza facial","description":"Limpieza profunda","duration":60,"price":30000,"category":"estetica","available":true}'
+
+# 2. Listar y obtener servicios
+curl "http://localhost:8080/api/services?category=estetica&available=true"
+curl http://localhost:8080/api/services/<sid>
+
+# 3. Actualizar el servicio
+curl -X PUT http://localhost:8080/api/services/<sid> \
+  -H "Content-Type: application/json" \
+  -d '{"price":35000}'
+
+# 4. Crear una reserva con una fecha futura (copia el _id: es <bid>)
 curl -X POST http://localhost:8080/api/bookings \
   -H "Content-Type: application/json" \
-  -d '{"clientName":"Dayana Quintero","clientEmail":"dayanaqh@pruebas.com","date":"23-11-2026","time":"10:00 AM"}'
+  -d '{"clientName":"Dayana Quintero","clientEmail":"dayanaqh@pruebas.com","date":"23-11-2027","time":"10:00 AM"}'
 
-# Agregar el servicio 1 a la reserva 1
-curl -X POST http://localhost:8080/api/bookings/1/services/1
+# 5. Agregar el servicio dos veces: la segunda deja quantity en 2
+curl -X POST http://localhost:8080/api/bookings/<bid>/services/<sid>
+curl -X POST http://localhost:8080/api/bookings/<bid>/services/<sid>
+
+# 6. Obtener la reserva
+curl http://localhost:8080/api/bookings/<bid>
+
+# 7. Eliminar el servicio: responde 409 porque está en una reserva
+curl -X DELETE http://localhost:8080/api/services/<sid>
 ```
+
+Casos de error:
+
+```bash
+# Id inválido: 400
+curl http://localhost:8080/api/services/1
+
+# Id válido que no existe: 404
+curl http://localhost:8080/api/services/507f1f77bcf86cd799439011
+```
+
+Para comprobar la persistencia, reinicia el servidor y vuelve a consultar la reserva: los datos deben seguir ahí.
